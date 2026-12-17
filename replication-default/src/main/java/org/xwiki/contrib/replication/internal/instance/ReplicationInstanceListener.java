@@ -147,8 +147,9 @@ public class ReplicationInstanceListener extends AbstractEventListener
             // Check if an instance has been registered
             checkRegistered(oldInstance, newInstance);
 
-            // Check if current instance has been modified
-            if (event instanceof XObjectUpdatedEvent) {
+            // Check if current instance has been modified (only on the cluster node where the modification happened,
+            // the other nodes receive the same event as a remote event and must not send the same update again)
+            if (event instanceof XObjectUpdatedEvent && !this.remoteContext.isRemoteState()) {
                 checCurrentUpdated(oldInstance, newInstance);
             }
         }
