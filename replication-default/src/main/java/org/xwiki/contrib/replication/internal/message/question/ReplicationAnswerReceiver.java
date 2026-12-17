@@ -23,6 +23,7 @@ import javax.inject.Inject;
 import javax.inject.Named;
 import javax.inject.Singleton;
 
+import org.slf4j.Logger;
 import org.xwiki.component.annotation.Component;
 import org.xwiki.contrib.replication.AbstractReplicationReceiver;
 import org.xwiki.contrib.replication.ReplicationException;
@@ -46,13 +47,23 @@ public class ReplicationAnswerReceiver extends AbstractReplicationReceiver
     @Inject
     private ObservationManager observation;
 
+    @Inject
+    private Logger logger;
+
     @Override
     public void receive(ReplicationReceiverMessage message) throws ReplicationException
     {
-        // Handler the answer
-        this.answers.onReceive(message);
-
-        // Inform other cluster members of the received answer
+        // Inform other cluster members of the received answer first: the question might have been asked by another
+        // cluster node and be unknown to this one (for example when this node was started after the question was
+        // asked), in which case handling the answer locally fails
         this.observation.notify(new ReplicationReceiverMessageEvent(message.getType()), message);
+
+        // Handle the answer
+        try {
+            this.answers.onReceive(message);
+        } catch (UnknownReplicationQuestionException e) {
+            // Not necessarily an invalid answer since the question might be known by another cluster node
+            this.logger.warn(e.getMessage());
+        }
     }
 }

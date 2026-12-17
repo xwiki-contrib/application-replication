@@ -87,6 +87,7 @@ public class ReplicationAnswerManager
 
     /**
      * @param message the received message
+     * @throws UnknownReplicationQuestionException when the question is unknown to the current cluster node
      * @throws InvalidReplicationMessageException when failing to parse the message
      */
     public void onReceive(ReplicationReceiverMessage message) throws InvalidReplicationMessageException
@@ -100,8 +101,10 @@ public class ReplicationAnswerManager
             ReplicationAnswerEntry entry = this.answers.get(questionId);
 
             if (entry == null) {
-                throw new InvalidReplicationMessageException(
-                    "Received an answer [" + message.getId() + "] to an unknown question id [" + questionId + "]");
+                throw new UnknownReplicationQuestionException("Received an answer [" + message.getId()
+                    + "] to the question with id [" + questionId
+                    + "] which is unknown to this cluster node (it might have been asked by another cluster node"
+                    + " before this one was started)");
             }
 
             // Update the receivers
