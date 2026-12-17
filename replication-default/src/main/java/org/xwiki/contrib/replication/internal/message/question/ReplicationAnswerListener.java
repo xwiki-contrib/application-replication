@@ -72,10 +72,15 @@ public class ReplicationAnswerListener extends AbstractEventListener
     public void onEvent(Event event, Object source, Object data)
     {
         if (event instanceof ReplicationReceiverMessageEvent && this.remoteObservationManagerContext.isRemoteState()) {
+            ReplicationReceiverMessage message = (ReplicationReceiverMessage) source;
             try {
-                this.managerProvider.get().onReceive((ReplicationReceiverMessage) source);
+                this.managerProvider.get().onReceive(message);
+            } catch (UnknownReplicationQuestionException e) {
+                // Not necessarily an invalid answer since the question might be known by another cluster node
+                this.logger.warn(e.getMessage());
             } catch (InvalidReplicationMessageException e) {
-                this.logger.error("Failed to handle received answer message");
+                this.logger.error("Failed to handle the answer message with id [{}] received from another cluster node",
+                    message.getId(), e);
             }
         }
     }
