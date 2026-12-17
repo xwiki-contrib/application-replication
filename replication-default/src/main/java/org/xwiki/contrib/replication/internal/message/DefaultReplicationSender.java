@@ -26,7 +26,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 
 import javax.inject.Inject;
@@ -80,7 +79,7 @@ public class DefaultReplicationSender implements ReplicationSender, Initializabl
     private ExecutionContextManager executionContextManager;
 
     @Inject
-    private Provider<ReplicationSenderMessageQueue> sendQueueProvider;
+    private ReplicationSenderMessageQueues queues;
 
     @Inject
     private ReplicationMessageLogStore logStore;
@@ -101,8 +100,6 @@ public class DefaultReplicationSender implements ReplicationSender, Initializabl
     private Logger logger;
 
     private Thread storeThread;
-
-    private final Map<String, ReplicationSenderMessageQueue> sendQueues = new ConcurrentHashMap<>();
 
     private final BlockingQueue<QueueEntry> storeQueue = new LinkedBlockingQueue<>(1000);
 
@@ -140,7 +137,7 @@ public class DefaultReplicationSender implements ReplicationSender, Initializabl
         // Initialize queues
         try {
             for (ReplicationInstance instance : this.instances.getRegisteredInstances()) {
-                createSendQueue(instance);
+                this.queues.getOrCreate(instance);
             }
         } catch (ReplicationException e) {
             throw new InitializationException("Failed to get registered instances", e);
@@ -150,49 +147,7 @@ public class DefaultReplicationSender implements ReplicationSender, Initializabl
     private FileReplicationSenderMessage addSend(ReplicationSenderMessage message, ReplicationInstance instance)
         throws ReplicationException
     {
-        return getSendQueue(instance, true).add(message);
-    }
-
-    private ReplicationSenderMessageQueue getSendQueue(ReplicationInstance instance, boolean create)
-        throws ReplicationException
-    {
-        ReplicationSenderMessageQueue queue = this.sendQueues.get(instance.getURI());
-
-        if (queue != null || !create) {
-            return queue;
-        }
-
-        // Create the queue
-        return createSendQueue(instance);
-    }
-
-    private ReplicationSenderMessageQueue createSendQueue(ReplicationInstance instance) throws ReplicationException
-    {
-        synchronized (instance) {
-            ReplicationSenderMessageQueue queue = this.sendQueues.get(instance.getURI());
-
-            if (queue != null) {
-                return queue;
-            }
-
-            // Create the queue
-            queue = this.sendQueueProvider.get();
-            queue.start(instance);
-
-            // Put the new queue in the map
-            this.sendQueues.put(instance.getURI(), queue);
-
-            return queue;
-        }
-    }
-
-    /**
-     * @param instance the instance
-     * @return the queue associated to the provided instance
-     */
-    public ReplicationSenderMessageQueue getQueue(ReplicationInstance instance)
-    {
-        return this.sendQueues.get(instance.getURI());
+        return this.queues.getOrCreate(instance).add(message);
     }
 
     private void store()
@@ -279,7 +234,7 @@ public class DefaultReplicationSender implements ReplicationSender, Initializabl
     public void dispose() throws ComponentLifecycleException
     {
         // Dispose sending
-        for (ReplicationSenderMessageQueue queue : this.sendQueues.values()) {
+        for (ReplicationSenderMessageQueue queue : this.queues.getAll()) {
             try {
                 queue.dispose();
             } catch (ComponentLifecycleException e) {
@@ -352,14 +307,7 @@ public class DefaultReplicationSender implements ReplicationSender, Initializabl
     @Override
     public void ping(ReplicationInstance instance)
     {
-        try {
-            ReplicationSenderMessageQueue queue = getSendQueue(instance, false);
-            if (queue != null) {
-                queue.wakeUp();
-            }
-        } catch (ReplicationException e) {
-            this.logger.error("Failed to ping the replication instance [{}]", instance, e);
-        }
+        this.queues.wakeUp(instance);
     }
 
     @Override

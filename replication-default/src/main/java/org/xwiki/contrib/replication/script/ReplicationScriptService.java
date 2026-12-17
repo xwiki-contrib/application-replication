@@ -39,10 +39,10 @@ import org.xwiki.contrib.replication.ReplicationInstanceManager;
 import org.xwiki.contrib.replication.ReplicationSender;
 import org.xwiki.contrib.replication.ReplicationSenderMessage;
 import org.xwiki.contrib.replication.internal.instance.DefaultReplicationInstance;
-import org.xwiki.contrib.replication.internal.message.DefaultReplicationSender;
 import org.xwiki.contrib.replication.internal.message.ReplicationInstanceRecoverRequestMessage;
 import org.xwiki.contrib.replication.internal.message.ReplicationReceiverMessageQueue;
 import org.xwiki.contrib.replication.internal.message.ReplicationSenderMessageQueue;
+import org.xwiki.contrib.replication.internal.message.ReplicationSenderMessageQueues;
 import org.xwiki.contrib.replication.internal.message.log.ReplicationMessageLogStore;
 import org.xwiki.contrib.replication.internal.sign.SignatureManager;
 import org.xwiki.script.service.ScriptService;
@@ -77,6 +77,9 @@ public class ReplicationScriptService implements ScriptService
 
     @Inject
     private ReplicationSender sender;
+
+    @Inject
+    private ReplicationSenderMessageQueues queues;
 
     @Inject
     private SignatureManager signatureManager;
@@ -138,11 +141,7 @@ public class ReplicationScriptService implements ScriptService
 
     private ReplicationSenderMessageQueue getQueue(ReplicationInstance instance)
     {
-        if (this.sender instanceof DefaultReplicationSender) {
-            return ((DefaultReplicationSender) this.sender).getQueue(instance);
-        }
-
-        return null;
+        return this.queues.get(instance.getURI());
     }
 
     /**
@@ -228,10 +227,7 @@ public class ReplicationScriptService implements ScriptService
      */
     public void wakeUpQueue(ReplicationInstance instance)
     {
-        ReplicationSenderMessageQueue queue = getQueue(instance);
-        if (queue != null) {
-            queue.wakeUp();
-        }
+        this.queues.wakeUp(instance);
     }
 
     /**
@@ -245,10 +241,7 @@ public class ReplicationScriptService implements ScriptService
     {
         this.authorization.checkAccess(Right.PROGRAM);
 
-        ReplicationSenderMessageQueue queue = getQueue(instance);
-        if (queue != null) {
-            queue.purge();
-        }
+        this.queues.purge(instance);
     }
 
     /**
