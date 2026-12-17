@@ -35,6 +35,7 @@ import org.xwiki.contrib.replication.entity.DocumentReplicationControllerInstanc
 import org.xwiki.contrib.replication.entity.DocumentReplicationDirection;
 import org.xwiki.contrib.replication.entity.DocumentReplicationLevel;
 import org.xwiki.model.reference.EntityReference;
+import org.xwiki.observation.ObservationManager;
 
 import com.xpn.xwiki.XWikiException;
 
@@ -56,6 +57,9 @@ public class EntityReplicationStore
     @Inject
     private ReplicationInstanceManager instanceManager;
 
+    @Inject
+    private ObservationManager observation;
+
     /**
      * @param reference the reference of the entity
      * @param instances the instance to send the entity to
@@ -68,8 +72,9 @@ public class EntityReplicationStore
 
         this.hibernate.storeHibernateEntityReplication(reference.getRoot().getName(), entityId, instances);
 
-        // Clear the cache for this entity
-        this.cache.remove(entityId);
+        // Each cluster node has its own cache, the entity is removed from all of them (including the one of the current
+        // node) by EntityReplicationCleanupListener
+        this.observation.notify(new EntityReplicationConfigurationChangedEvent(reference), null);
     }
 
     /**
