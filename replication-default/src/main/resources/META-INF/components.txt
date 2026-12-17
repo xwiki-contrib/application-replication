@@ -37,6 +37,8 @@ org.xwiki.contrib.replication.internal.message.question.ReplicationAnswerManager
 org.xwiki.contrib.replication.internal.message.question.ReplicationAnswerMessage
 org.xwiki.contrib.replication.internal.message.question.ReplicationAnswerReceiver
 org.xwiki.contrib.replication.internal.message.question.ReplicationQuestionListener
+org.xwiki.contrib.replication.internal.message.ReplicationSenderQueueListener
+org.xwiki.contrib.replication.internal.message.ReplicationSenderMessageQueues
 org.xwiki.contrib.replication.internal.sign.ReplicationCertifiedKeyPairEventConverter
 org.xwiki.contrib.replication.internal.sign.ReplicationCertifiedKeyPairListener
 org.xwiki.contrib.replication.internal.sign.ReplicationCertifiedKeyPairStore

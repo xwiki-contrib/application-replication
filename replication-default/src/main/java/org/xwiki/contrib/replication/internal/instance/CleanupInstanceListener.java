@@ -24,15 +24,10 @@ import javax.inject.Named;
 import javax.inject.Provider;
 import javax.inject.Singleton;
 
-import org.slf4j.Logger;
 import org.xwiki.component.annotation.Component;
-import org.xwiki.contrib.replication.ReplicationException;
-import org.xwiki.contrib.replication.ReplicationInstance;
-import org.xwiki.contrib.replication.ReplicationInstanceManager;
-import org.xwiki.contrib.replication.ReplicationSender;
 import org.xwiki.contrib.replication.event.ReplicationInstanceUnregisteredEvent;
-import org.xwiki.contrib.replication.internal.message.DefaultReplicationSender;
 import org.xwiki.contrib.replication.internal.message.ReplicationSenderMessageQueue;
+import org.xwiki.contrib.replication.internal.message.ReplicationSenderMessageQueues;
 import org.xwiki.observation.AbstractEventListener;
 import org.xwiki.observation.event.Event;
 
@@ -51,13 +46,7 @@ public class CleanupInstanceListener extends AbstractEventListener
     public static final String NAME = "CleanupInstanceListener";
 
     @Inject
-    private Provider<ReplicationInstanceManager> instancesProvider;
-
-    @Inject
-    private Provider<ReplicationSender> senderProvider;
-
-    @Inject
-    private Logger logger;
+    private Provider<ReplicationSenderMessageQueues> queuesProvider;
 
     /**
      * Default constructor.
@@ -72,24 +61,9 @@ public class CleanupInstanceListener extends AbstractEventListener
     {
         ReplicationInstanceUnregisteredEvent unregisteredEvent = (ReplicationInstanceUnregisteredEvent) event;
 
-        String uri = unregisteredEvent.getURI();
-        try {
-            purge(uri);
-        } catch (ReplicationException e) {
-            this.logger.error("Failed to purge the unregistered instance with uri [{}]", uri);
-        }
-    }
-
-    private void purge(String uri) throws ReplicationException
-    {
-        // Get the instance
-        ReplicationInstance instance = this.instancesProvider.get().getInstanceByURI(uri);
-
-        ReplicationSender sender = this.senderProvider.get();
-        if (sender instanceof DefaultReplicationSender) {
-            // Get the instance queue
-            ReplicationSenderMessageQueue queue = ((DefaultReplicationSender) sender).getQueue(instance);
-
+        // The event is triggered on every cluster node, each having its own queue
+        ReplicationSenderMessageQueue queue = this.queuesProvider.get().get(unregisteredEvent.getURI());
+        if (queue != null) {
             queue.purge();
         }
     }
