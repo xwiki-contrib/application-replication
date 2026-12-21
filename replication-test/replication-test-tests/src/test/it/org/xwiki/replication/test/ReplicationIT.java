@@ -254,6 +254,18 @@ public class ReplicationIT extends AbstractTest
         });
     }
 
+    private static void assertExistsWithTimeout(LocalDocumentReference documentReference)
+        throws InterruptedException
+    {
+        assertEqualsWithTimeout(true, () -> {
+            try {
+                return getUtil().rest().<Page>get(documentReference, false) != null;
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
+    }
+
     private static void assertDoesNotExistWithTimeout(LocalDocumentReference documentReference)
         throws InterruptedException
     {
@@ -270,11 +282,20 @@ public class ReplicationIT extends AbstractTest
         String value) throws InterruptedException
     {
         String scope;
+        EntityReference spaceReference;
         if (reference.getType() == EntityType.SPACE) {
             scope = "space";
+            spaceReference = reference;
         } else {
             scope = "document";
+            spaceReference = reference.getParent();
         }
+
+        // Wait for the replicated configuration to be stored in the space preferences before loading the
+        // administration: when WebPreferences does not exist yet, admin.vm creates it, which can collide with the
+        // replication creating the same document at the same time (unique constraint violation and error page).
+        assertExistsWithTimeout(new LocalDocumentReference(
+            new EntityReference("WebPreferences", EntityType.DOCUMENT, spaceReference)));
 
         assertEqualsWithTimeout(value, () -> {
             try {
