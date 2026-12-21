@@ -282,20 +282,19 @@ public class ReplicationIT extends AbstractTest
         String value) throws InterruptedException
     {
         String scope;
-        EntityReference spaceReference;
         if (reference.getType() == EntityType.SPACE) {
             scope = "space";
-            spaceReference = reference;
+
+            // Configuring a space replicates its existing documents, including the WebPreferences document created
+            // by admin.vm when the space administration was displayed on the configuring instance. Wait for it before
+            // displaying the space administration here: when WebPreferences does not exist yet, admin.vm creates it,
+            // which collides with the replication creating the same document (unique constraint violation and error
+            // page).
+            assertExistsWithTimeout(
+                new LocalDocumentReference(new EntityReference("WebPreferences", EntityType.DOCUMENT, reference)));
         } else {
             scope = "document";
-            spaceReference = reference.getParent();
         }
-
-        // Wait for the replicated configuration to be stored in the space preferences before loading the
-        // administration: when WebPreferences does not exist yet, admin.vm creates it, which can collide with the
-        // replication creating the same document at the same time (unique constraint violation and error page).
-        assertExistsWithTimeout(new LocalDocumentReference(
-            new EntityReference("WebPreferences", EntityType.DOCUMENT, spaceReference)));
 
         assertEqualsWithTimeout(value, () -> {
             try {
